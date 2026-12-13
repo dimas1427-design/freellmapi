@@ -1,0 +1,19 @@
+{
+  "name": "FreeLLMAPI (private playground)",
+  "image": "mcr.microsoft.com/devcontainers/javascript-node:22-bookworm",
+  "forwardPorts": [
+    3001
+  ],
+  "portsAttributes": {
+    "3001": {
+      "label": "FreeLLMAPI dashboard",
+      "onAutoForward": "notify"
+    }
+  },
+  "postCreateCommand": "npm ci --no-audit --no-fund && npm run build -w server && npm run build -w client",
+  "postStartCommand": [
+    "bash",
+    "-lc",
+    "set -euo pipefail\numask 077\nstate=\"$HOME/.local/share/freellmapi-codespace\"\nmkdir -p \"$state\"\nexec 9>\"$state/launch.lock\"\nflock 9\nif [[ ! -s \"$state/encryption-key\" ]]; then openssl rand -hex 32 >\"$state/encryption-key.new\"; mv \"$state/encryption-key.new\" \"$state/encryption-key\"; fi\nif [[ -f \"$state/server.pid\" ]] && kill -0 \"$(cat \"$state/server.pid\")\" 2>/dev/null && curl --noproxy \"*\" -fsS --max-time 2 http://127.0.0.1:3001/livez >/dev/null 2>&1; then exit 0; fi\n[[ -f server/dist/index.js && -f client/dist/index.html ]]\nnohup env HOST=127.0.0.1 PORT=3001 NODE_ENV=production CATALOG_SYNC_DISABLED=1 FREEAPI_DB_PATH=\"$state/router.db\" CLIENT_DIST=\"$PWD/client/dist\" ENCRYPTION_KEY=\"$(cat \"$state/encryption-key\")\" node server/dist/index.js >>\"$state/server.log\" 2>&1 </dev/null 9>&- &\npid=$!\necho \"$pid\" >\"$state/server.pid\"\nfor _ in $(seq 1 60); do if ! kill -0 \"$pid\" 2>/dev/null; then break; fi; if curl --noproxy \"*\" -fsS --max-time 2 http://127.0.0.1:3001/livez >/dev/null 2>&1; then echo \"FreeLLMAPI started. Keep port 3001 private.\"; exit 0; fi; sleep 1; done\necho \"Startup not verified. Check the private server log.\" >&2\nexit 1"
+  ]
+}
